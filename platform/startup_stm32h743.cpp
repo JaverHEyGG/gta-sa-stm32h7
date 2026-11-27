@@ -24,7 +24,7 @@ int main(void);
 static volatile uint32_t g_systick_ms = 0;
 
 void SysTick_Handler(void) {
-    g_systick_ms++;
+    g_systick_ms = g_systick_ms + 1u;
 }
 
 void Default_Handler(void) {
@@ -107,7 +107,7 @@ WEAK_HANDLER(LTDC_IRQHandler);
 typedef void (*irq_fn_t)(void);
 
 __attribute__((section(".isr_vector"), used))
-const irq_fn_t g_pfnVectors[16 + 150] = {
+const irq_fn_t g_pfnVectors[16 + 96] = {
     (irq_fn_t)&_estack,
     Reset_Handler,
     NMI_Handler,
@@ -121,16 +121,31 @@ const irq_fn_t g_pfnVectors[16 + 150] = {
     0,
     PendSV_Handler,
     SysTick_Handler,
-    /* External IRQs 0..149 */
-    [16 + 6]  = EXTI0_IRQHandler,
-    [16 + 25] = TIM1_UP_IRQHandler,
-    [16 + 28] = TIM2_IRQHandler,
-    [16 + 29] = TIM3_IRQHandler,
-    [16 + 37] = USART1_IRQHandler,
-    [16 + 38] = USART2_IRQHandler,
-    [16 + 39] = USART3_IRQHandler,
-    [16 + 40] = EXTI15_10_IRQHandler,
-    [16 + 88] = LTDC_IRQHandler,
+    /* External IRQs 0..95 */
+    Default_Handler, Default_Handler, Default_Handler, Default_Handler, /* 0..3 */
+    Default_Handler, Default_Handler, EXTI0_IRQHandler, Default_Handler, /* 4..7 */
+    Default_Handler, Default_Handler, Default_Handler, Default_Handler, /* 8..11 */
+    Default_Handler, Default_Handler, Default_Handler, Default_Handler, /* 12..15 */
+    Default_Handler, Default_Handler, Default_Handler, Default_Handler, /* 16..19 */
+    Default_Handler, Default_Handler, Default_Handler, Default_Handler, /* 20..23 */
+    Default_Handler, TIM1_UP_IRQHandler, Default_Handler, Default_Handler, /* 24..27 */
+    TIM2_IRQHandler, TIM3_IRQHandler, Default_Handler, Default_Handler, /* 28..31 */
+    Default_Handler, Default_Handler, Default_Handler, Default_Handler, /* 32..35 */
+    Default_Handler, USART1_IRQHandler, USART2_IRQHandler, USART3_IRQHandler, /* 36..39 */
+    EXTI15_10_IRQHandler, Default_Handler, Default_Handler, Default_Handler, /* 40..43 */
+    Default_Handler, Default_Handler, Default_Handler, Default_Handler, /* 44..47 */
+    Default_Handler, Default_Handler, Default_Handler, Default_Handler, /* 48..51 */
+    Default_Handler, Default_Handler, Default_Handler, Default_Handler, /* 52..55 */
+    Default_Handler, Default_Handler, Default_Handler, Default_Handler, /* 56..59 */
+    Default_Handler, Default_Handler, Default_Handler, Default_Handler, /* 60..63 */
+    Default_Handler, Default_Handler, Default_Handler, Default_Handler, /* 64..67 */
+    Default_Handler, Default_Handler, Default_Handler, Default_Handler, /* 68..71 */
+    Default_Handler, Default_Handler, Default_Handler, Default_Handler, /* 72..75 */
+    Default_Handler, Default_Handler, Default_Handler, Default_Handler, /* 76..79 */
+    Default_Handler, Default_Handler, Default_Handler, Default_Handler, /* 80..83 */
+    Default_Handler, Default_Handler, Default_Handler, Default_Handler, /* 84..87 */
+    LTDC_IRQHandler, Default_Handler, Default_Handler, Default_Handler, /* 88..91 */
+    Default_Handler, Default_Handler, Default_Handler, Default_Handler  /* 92..95 */
 };
 
 /* ============================================================================

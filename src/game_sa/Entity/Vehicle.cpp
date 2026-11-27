@@ -76,7 +76,7 @@ void CVehicle::ProcessPhysics() {
         {-0.88f, -1.35f,  0.15f}, /* Rear-Left */
         { 0.88f, -1.35f,  0.15f}  /* Rear-Right */
     };
-    const float restLen = 0.62f;
+    const float restLen = 0.88f;
     const CVector downDir = -GetUp();
     m_nNumWheelsOnGround = 0;
 
@@ -94,11 +94,11 @@ void CVehicle::ProcessPhysics() {
             float bias = (w < 2) ? h.m_fSuspensionBiasFrontRear : (1.0f - h.m_fSuspensionBiasFrontRear);
             float dampLimit = 0.0f;
             /* Authentic gta-reversed spring + damping force */
-            ApplySpringCollision(h.m_fSuspensionForceLevel * 1.85f, downDir, relPt, springRatio, bias, dampLimit);
+            ApplySpringCollision(h.m_fSuspensionForceLevel * 1.45f, downDir, relPt, springRatio, bias, dampLimit);
 
             float compRate = (prevRatio - springRatio) / (ts > 0.01f ? ts : 1.0f);
-            CVector velRel = downDir * (compRate * 1.4f);
-            ApplySpringDampening(h.m_fSuspensionDampingLevel * 1.6f, dampLimit, downDir, relPt, velRel);
+            CVector velRel = downDir * (compRate * 1.2f);
+            ApplySpringDampening(h.m_fSuspensionDampingLevel * 1.4f, dampLimit, downDir, relPt, velRel);
         } else {
             m_fWheelsSuspensionCompression[w] = 1.0f;
         }
@@ -174,8 +174,8 @@ void CVehicle::ProcessPhysics() {
 
     /* 6. Prevent sinking beneath ground plane + resolve building AABB collisions */
     float groundZ = CWorld::FindGroundZForCoord(GetPosition().x, GetPosition().y);
-    if (GetPosition().z < groundZ + 0.50f) {
-        GetPosition().z = groundZ + 0.50f;
+    if (GetPosition().z < groundZ + 0.44f) {
+        GetPosition().z = groundZ + 0.44f;
         if (m_vecMoveSpeed.z < 0.0f) m_vecMoveSpeed.z *= -0.15f;
     }
 
