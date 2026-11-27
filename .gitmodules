@@ -1,0 +1,3 @@
+[submodule "upstream/gta-reversed"]
+	path = upstream/gta-reversed
+	url = https://github.com/gta-reversed/gta-reversed.git
