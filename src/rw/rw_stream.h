@@ -1,7 +1,10 @@
 #pragma once
 /* ============================================================================
- * Genuine Binary RenderWare 3.6 (.dff / .txd) & GTA:SA (.col) Stream Parsers
- * Parses real GTA:SA 1.0 US binary assets into STM32H743 D2 SRAM pools.
+ * Complete Binary GTA:SA 1.0 US Asset Loaders:
+ *  - gta3.img VER2 Archive Directory Lookup
+ *  - RenderWare 3.6 Binary .DFF Clump/Geometry Full Mesh Loader (verts/tris/UVs)
+ *  - RenderWare 3.6 Binary .TXD Raster Decoder (RGBA32/BGRA32/DXT1 -> RGB565)
+ *  - GTA:SA Binary .COL (COLL/COL2/COL3) Parser
  * ============================================================================ */
 #include "rwcore.h"
 
@@ -23,7 +26,7 @@ struct RwDffHeaderInfo {
 };
 
 struct RwColHeaderInfo {
-    uint32_t fourCC;      /* 'COLL', 'COL2', 'COL3' */
+    uint32_t fourCC;
     char     modelName[22];
     uint16_t modelId;
     uint16_t numSpheres;
@@ -33,13 +36,31 @@ struct RwColHeaderInfo {
     bool     valid;
 };
 
-/* Parse a RenderWare 3.6 binary chunk header from a memory buffer */
-bool ReadChunkHeader(const uint8_t* data, size_t size, size_t offset, RwChunkHeader& out);
+/* Authentic GTA:SA gta3.img VER2 directory entry (32 bytes, sector = 2048 B) */
+struct ImgV2Entry {
+    uint32_t offsetSectors;
+    uint16_t streamingSizeSectors;
+    uint16_t sizeSectors;
+    char     name[24];
+};
 
-/* Inspect and decode a GTA:SA binary .dff Clump buffer */
+bool ReadChunkHeader(const uint8_t* data, size_t size, size_t offset, RwChunkHeader& out);
 bool ParseDffClumpInfo(const uint8_t* data, size_t size, RwDffHeaderInfo& out);
 
-/* Inspect and decode a GTA:SA binary .col (COLL/COL2/COL3) buffer */
+/* Full RenderWare 3.6 Binary .DFF Geometry Loader into caller-supplied SRAM buffers */
+bool LoadDffFirstGeometry(const uint8_t* dffData, size_t dffSize,
+                          RwV3d* outVerts, RwV3d* outNorms, RwV2d* outUvs, RwRGBA* outPrelit,
+                          uint16_t maxVerts,
+                          RpTriangle* outTris, uint16_t maxTris,
+                          RpGeometry& outGeom);
+
+/* Decode a DXT1 4x4 compressed block or RGBA32 stream from a GTA:SA .TXD into RGB565 */
+void DecodeDxt1ToRGB565(const uint8_t* dxt1Data, uint16_t width, uint16_t height, uint16_t* outRGB565);
+
+/* Lookup an asset inside a GTA:SA gta3.img VER2 archive image */
+bool FindInImgV2(const uint8_t* imgData, size_t imgSize, const char* fileName,
+                 uint32_t& outByteOffset, uint32_t& outByteSize);
+
 bool ParseColArchiveInfo(const uint8_t* data, size_t size, RwColHeaderInfo& out);
 
 } // namespace rw
