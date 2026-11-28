@@ -16,6 +16,15 @@ float atan2f(float y, float x);
 float asinf(float x);
 float acosf(float x);
 float fmodf(float x, float y);
+float powf(float base, float exp);
+double fabs(double x);
+double floor(double x);
+double sqrt(double x);
+
+#ifndef RAND_MAX
+#define RAND_MAX 0x7FFF
+#endif
+int rand(void);
 
 #ifdef __cplusplus
 }

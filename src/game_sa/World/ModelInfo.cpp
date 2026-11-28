@@ -6,6 +6,7 @@
  * - Curved California Palm Trees with feathery alpha-cutout fronds!
  * ============================================================================ */
 #include "ModelInfo.h"
+#include "Streaming.h"
 #include "rw_rasterizer.h"
 #include "stm32h7_hal.h"
 #include <math.h>
@@ -711,6 +712,10 @@ void CModelInfo::Initialise() {
 }
 
 const CBaseModelInfo* CModelInfo::GetModelInfo(uint16_t modelId) {
+    /* Prefer real GTA:SA .DFF/.TXD streamed from SDMMC1 into 64 MB FMC SDRAM when mounted! */
+    if (const CBaseModelInfo* streamed = CStreaming::GetStreamedModelInfo(modelId)) {
+        return streamed;
+    }
     for (uint16_t i = 0; i < s_modelCount; ++i) {
         if (s_models[i].modelId == modelId) return &s_models[i];
     }

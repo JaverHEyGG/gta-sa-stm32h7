@@ -245,6 +245,74 @@ void stm32h7_ltdc_set_fb(uint32_t fb_addr) {
     LTDC->SRCR    = 1UL; /* Immediate reload */
 }
 
+void stm32h7_dma2d_fill16(uint16_t* dst, uint16_t width, uint16_t height, uint16_t stride_px, uint16_t color16) {
+    if (!dst || width == 0 || height == 0) return;
+    RCC->AHB3ENR |= (1UL << 4); /* DMA2DEN */
+    DMA2D->OPFCCR = 2UL; /* RGB565 */
+    DMA2D->OCOLR  = (uint32_t)color16;
+    DMA2D->OMAR   = (uint32_t)(uintptr_t)dst;
+    DMA2D->OOR    = (stride_px >= width) ? (uint32_t)(stride_px - width) : 0UL;
+    DMA2D->NLR    = ((uint32_t)width << 16) | (uint32_t)height;
+    DMA2D->CR     = (3UL << 16) | 1UL; /* R2M | START */
+    while (DMA2D->CR & 1UL) {}
+}
+
+void stm32h7_dma2d_copy16(uint16_t* dst, const uint16_t* src, uint16_t width, uint16_t height, uint16_t dst_stride_px, uint16_t src_stride_px) {
+    if (!dst || !src || width == 0 || height == 0) return;
+    RCC->AHB3ENR |= (1UL << 4); /* DMA2DEN */
+    DMA2D->FGPFCCR = 2UL;
+    DMA2D->OPFCCR  = 2UL;
+    DMA2D->FGMAR   = (uint32_t)(uintptr_t)src;
+    DMA2D->FGOR    = (src_stride_px >= width) ? (uint32_t)(src_stride_px - width) : 0UL;
+    DMA2D->OMAR    = (uint32_t)(uintptr_t)dst;
+    DMA2D->OOR     = (dst_stride_px >= width) ? (uint32_t)(dst_stride_px - width) : 0UL;
+    DMA2D->NLR     = ((uint32_t)width << 16) | (uint32_t)height;
+    DMA2D->CR      = (0UL << 16) | 1UL; /* M2M | START */
+    while (DMA2D->CR & 1UL) {}
+}
+
+int stm32h7_sd_is_mounted(void) {
+    return (SDMMC1->VFS_STATUS & 1UL) != 0;
+}
+
+uint32_t stm32h7_sd_open(const char* rel_path, uint32_t* out_size) {
+    if (!rel_path || !stm32h7_sd_is_mounted()) return 0;
+    SDMMC1->VFS_ARG0 = (uint32_t)(uintptr_t)rel_path;
+    SDMMC1->VFS_CMD  = 1UL; /* CMD_OPEN */
+    uint32_t res = SDMMC1->VFS_RESULT;
+    if (res == 0xFFFFFFFFUL) return 0;
+    if (out_size) *out_size = res;
+    return SDMMC1->VFS_HANDLE;
+}
+
+uint32_t stm32h7_sd_read(uint32_t handle, void* dst, uint32_t offset, uint32_t len) {
+    if (handle == 0 || !dst || len == 0) return 0;
+    SDMMC1->VFS_HANDLE = handle;
+    SDMMC1->VFS_ARG0   = (uint32_t)(uintptr_t)dst;
+    SDMMC1->VFS_ARG1   = offset;
+    SDMMC1->VFS_ARG2   = len;
+    SDMMC1->VFS_CMD    = 2UL; /* CMD_READ */
+    uint32_t res = SDMMC1->VFS_RESULT;
+    return (res == 0xFFFFFFFFUL) ? 0UL : res;
+}
+
+void stm32h7_sd_close(uint32_t handle) {
+    if (handle == 0) return;
+    SDMMC1->VFS_HANDLE = handle;
+    SDMMC1->VFS_CMD    = 3UL; /* CMD_CLOSE */
+}
+
+uint32_t stm32h7_sd_stat(const char* rel_path) {
+    if (!rel_path || !stm32h7_sd_is_mounted()) return 0xFFFFFFFFUL;
+    SDMMC1->VFS_ARG0 = (uint32_t)(uintptr_t)rel_path;
+    SDMMC1->VFS_CMD  = 4UL; /* CMD_STAT */
+    return SDMMC1->VFS_RESULT;
+}
+
+uint32_t stm32h7_gamepad_mask(void) {
+    return SDMMC1->GAMEPAD_MASK;
+}
+
 uint32_t stm32h7_get_cycles(void) {
     return DWT->CYCCNT;
 }

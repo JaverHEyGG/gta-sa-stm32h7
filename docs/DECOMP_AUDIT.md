@@ -40,23 +40,24 @@ Upstream `gta-reversed` compiles to a 32-bit Windows DLL injected into `gta_sa.e
 5. **Memory Budget (1 MB Internal SRAM + 2 MB Flash)**: Full PC assets (~4 GB) cannot sit uncompressed in 1 MB SRAM.
    - **Our Solution**: Multi-domain STM32H743 memory partitioning with zero-fragmentation `CPool<T, N>` allocators, Flash-resident compressed geometry/handling/timecyc/SCM data, and a `CStreaming` LRU cache architecture compatible with internal Flash (stock `stm32h7-emulator`) and external QSPI/SDMMC expansion.
 
-## 2. STM32H743 Multi-Domain Memory Map (`320×240` RGB565 Build)
+## 2. STM32H743 Multi-Domain Memory Map (`320×240` RGB565 + 64 MB FMC SDRAM Build)
 
 | STM32H743 Region | Address | Capacity | Used | GTA:SA Allocation |
 |---|---:|---:|---:|---|
-| **ITCM RAM** | `0x00000000` | 64 KB | 4.3 KB | Hot rasterizer scanline loops & collision math (0-wait-state) |
-| **AXI Flash** | `0x08000000` | 2,048 KB | 103.2 KB | ARMv7E-M firmware + directly compiled upstream `gta-reversed` object code (`KeyGen.cpp`, `Clock.cpp`, `Curves.cpp`) |
-| **DTCM RAM** | `0x20000000` | 128 KB | 99.6 KB | Zero-wait-state vertex/normal buffers + `.data`/`.bss` + 16 KB MSP stack |
-| **AXI SRAM (D1)** | `0x24000000` | 512 KB | 434.0 KB | Double `320×240` RGB565 LTDC framebuffers (300 KB), 12× `64×64` TXD textures (96 KB), entity/vehicle/ped pools |
-| **SRAM1/2/3 (D2)** | `0x30000000` | 288 KB | 231.6 KB | Full `320×240` 16-bit perspective-exact `1/z` Z-buffer (150 KB) + UVs, triangles, materials & `CColModel` boxes |
-| **SRAM4 (D3)** | `0x38000000` | 64 KB | 8.3 KB | `CTheScripts` SCM VM global variable heap + `StaticRef<T>(x86Addr)` translation arena |
+| **ITCM RAM** | `0x00000000` | 64 KB | 4.1 KB | Hot rasterizer scanline loops & collision math (0-wait-state) |
+| **AXI Flash** | `0x08000000` | 2,048 KB | 124.2 KB | ARMv7E-M + FPv5-D16 firmware + 16 compiled unmodified upstream `gta-reversed` `.cpp` files |
+| **DTCM RAM** | `0x20000000` | 128 KB | 98.2 KB | Zero-wait-state vertex/normal buffers + `.data`/`.bss` + 16 KB MSP stack |
+| **AXI SRAM (D1)** | `0x24000000` | 512 KB | 403.0 KB | Double `320×240` RGB565 LTDC framebuffers (300 KB), 12× `64×64` fallback TXDs (96 KB), dynamic pools |
+| **SRAM1/2/3 (D2)** | `0x30000000` | 288 KB | 226.2 KB | Full `320×240` 16-bit perspective-exact `1/z` Z-buffer (150 KB) + UVs, triangles, materials & `CColModel` |
+| **SRAM4 (D3)** | `0x38000000` | 64 KB | 8.1 KB | `CTheScripts` SCM VM global variable heap + `StaticRef<T>(x86Addr)` translation arena (45 active slots) |
 | **Backup SRAM** | `0x38800000` | 4 KB | 40 B | Persistent `CGenericGameStorage` savegame slot (retained across warm resets) |
+| **FMC SDRAM (Bank 1)** | `0xC0000000` | 64 MB | 13.6 MB | `models/gta3.img` `VER2` index (16,384 entries), 8 MB RGB565 TXD pool, 65K vert/tri `.DFF` pool, 2 MB SD scratch |
 
 ## 3. Direct Unmodified Upstream `gta-reversed` Compilation Bridge (`src/upstream_compat/`)
 
-Rather than re-implementing everything from scratch, `src/upstream_compat/StdInc.h` and `StaticRefStorage.cpp` provide a bare-metal ARM Cortex-M7 translation layer so **unmodified upstream C++ translation units** from `upstream/gta-reversed/source/game_sa/` compile directly with `arm-none-eabi-g++` and execute natively on STM32H743:
+`src/upstream_compat/StdInc.h` and `StaticRefStorage.cpp` compile **16 unmodified upstream C++ translation units** directly from `upstream/gta-reversed/source/game_sa/` with `arm-none-eabi-g++ -mcpu=cortex-m7 -mfpu=fpv5-d16 -mfloat-abi=hard -std=c++23` and verify all 16 live at boot:
 
-- `upstream/gta-reversed/source/game_sa/Core/KeyGen.cpp` — GTA:SA 1.0 US CRC-32-IEEE key hasher (`0x53CF30`)
-- `upstream/gta-reversed/source/game_sa/Clock.cpp` — GTA:SA 1.0 US game clock (`0x52CD90..0x52D150`) with x86 `StaticRef<T>(0xB70144..0xB7015C)` redirected to STM32H743 `RAM_D3`
-- `upstream/gta-reversed/source/game_sa/Curves.cpp` — GTA:SA 1.0 US road/traffic spline math (`0x43C610..0x43C900`, 605 lines)
-- Plus full binary **GTA:SA `gta3.img` VER2**, **RenderWare 3.6 `.dff` geometry**, **DXT1 `.txd`**, and **`.col` (`COLL`/`COL2`/`COL3`)** loaders in `src/rw/rw_stream.cpp` ready for original GTA:SA PC/PS2 asset streaming.
+- **Core**: `Core/KeyGen.cpp`, `Core/Vector.cpp`, `Core/Vector2D.cpp`, `Core/Rect.cpp`
+- **Simulation & Vehicle Physics**: `Clock.cpp`, `Curves.cpp`, **`cTransmission.cpp`** (used directly by `CVehicle::ProcessPhysics` for every vehicle's 5-gear drive curve!)
+- **Collision Primitives**: `Collision/Box.cpp`, `Sphere.cpp`, `BoundingBox.cpp`, `ColBox.cpp`, `ColSphere.cpp`, `ColLine.cpp`, `ColPoint.cpp`, `ColTriangle.cpp`, `ColTrianglePlane.cpp`
+- **Real Asset Streaming**: `CFileMgr` (`SDMMC1` `0x52007000`) + `CStreaming` (`64 MB FMC SDRAM` `0xC0000000`) load real GTA:SA `data/handling.cfg`, `data/timecyc.dat`, `data/maps/LA/*.ide`, `data/maps/LA/*.ipl`, `models/gta3.img` `VER2` (RenderWare 3.6 `.dff` + `DXT1`/`DXT3`/`PAL8`/`BGRA32` `.txd`), and probe `data/script/main.scm`.

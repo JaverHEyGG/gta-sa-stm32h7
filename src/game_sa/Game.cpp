@@ -10,6 +10,7 @@
 #include "game_sa/Entity/HandlingData.h"
 #include "game_sa/World/TimeCycle.h"
 #include "game_sa/World/ModelInfo.h"
+#include "game_sa/World/Streaming.h"
 #include "game_sa/World/World.h"
 #include "game_sa/Camera/Camera.h"
 #include "game_sa/Scripts/TheScripts.h"
@@ -56,6 +57,8 @@ void CGame::Initialise() {
     CHud::Initialise();
     CPad::GetPad(0).Clear();
     CWorld::Initialise();
+    /* Stream genuine GTA:SA 1.0 US data/ + models/gta3.img from SDMMC1 into 64 MB FMC SDRAM if mounted! */
+    CStreaming::InitialiseFromSD();
     CTheScripts::Initialise();
 
     /* Run initial SCM frame so Grove Street cars & homies spawn immediately */
@@ -146,12 +149,12 @@ bool CGame::RunSelfDiagnostics() {
     uart_puts("\n[DIAG] Running GTA:SA STM32H743 Subsystem Verification...\n");
     bool allOk = true;
 
-    /* 1. Verify authentic GTA:SA 50 Hz gravity & cTransmission gear curve */
+    /* 1. Verify authentic GTA:SA 50 Hz gravity & UNMODIFIED upstream cTransmission gear curve */
     const tHandlingData& grn = cHandlingDataMgr::GetHandling(HANDLING_GREENWOOD);
-    cTransmission trans = grn.m_transmissionData;
+    cVehicleTransmission trans = grn.m_transmissionData;
     uint8_t gear = 1;
     float acc1 = trans.CalculateDriveAcceleration(1.0f, gear, 0.05f);
-    bool transOk = (acc1 > 0.005f && grn.m_fMass == 1600.0f && grn.m_transmissionData.m_nNumberOfGears == 5);
+    bool transOk = (acc1 > 0.005f && grn.m_fMass == 1600.0f && grn.m_transmissionData.m_nNumberOfGears() == 5);
     uart_puts("  [1] cTransmission & Handling (GREENWOO): accel=");
     uart_put_f32(acc1, 5);
     uart_puts(transOk ? " [PASS]\n" : " [FAIL]\n");
@@ -230,17 +233,14 @@ bool CGame::RunSelfDiagnostics() {
     uart_puts(renOk ? " [PASS]\n" : " [FAIL]\n");
     allOk &= renOk;
 
-    /* 7. Verify UNMODIFIED Compiled Upstream gta-reversed Object Code on Cortex-M7! */
-    uint32_t hashGrove = upstream_gtasa::KeyGenUppercase("GREENWOO");
-    float curveOutT = 0.0f;
-    float curveDist = upstream_gtasa::CurvesCalcCorrectedDist(5.0f, 10.0f, 0.25f, &curveOutT);
+    /* 7. Verify ALL 16 UNMODIFIED Compiled Upstream gta-reversed .cpp Modules on Cortex-M7 FPv5! */
+    uint32_t upPassed = 0;
+    bool upAllOk = upstream_gtasa::VerifyAll16UpstreamModules(upPassed);
     uint32_t srefSlots = upstream_gtasa::GetStaticRefSlotsAllocated();
-    bool upOk = (hashGrove == 0x41F347EAu && curveDist > 3.5f && curveDist < 4.0f && srefSlots >= 6);
-    uart_puts("  [7] Unmodified Upstream gta-reversed (KeyGen=");
-    uart_put_hex(hashGrove);
-    uart_puts(", CCurves=");
-    uart_put_f32(curveDist, 2);
-    uart_puts(", StaticRefs=");
+    bool upOk = upAllOk && (upPassed == upstream_gtasa::GetCompiledUpstreamFileCount()) && (srefSlots >= 6);
+    uart_puts("  [7] Unmodified Upstream gta-reversed (");
+    uart_put_u32(upPassed); uart_putc('/'); uart_put_u32(upstream_gtasa::GetCompiledUpstreamFileCount());
+    uart_puts(" files, StaticRefs=");
     uart_put_u32(srefSlots);
     uart_puts(upOk ? ") [PASS]\n" : ") [FAIL]\n");
     allOk &= upOk;
@@ -261,6 +261,31 @@ bool CGame::RunSelfDiagnostics() {
     uart_puts("  [8] Binary gta3.img VER2 & DXT1 .TXD Decoder");
     uart_puts((imgOk && dxtOk) ? " [PASS]\n" : " [FAIL]\n");
     allOk &= (imgOk && dxtOk);
+
+    /* 9. Verify 64 MB FMC SDRAM (0xC0000000) & DMA2D Chrom-ART Hardware Fill */
+    GTA_SDRAM static uint16_t s_dma2dTestBuf[32];
+    stm32h7_dma2d_fill16(s_dma2dTestBuf, 8, 4, 8, 0x07E0u);
+    bool sdramDmaOk = (s_dma2dTestBuf[0] == 0x07E0u && s_dma2dTestBuf[31] == 0x07E0u);
+    uart_puts("  [9] 64 MB FMC SDRAM (0xC0000000) + DMA2D Chrom-ART Fill");
+    uart_puts(sdramDmaOk ? " [PASS]\n" : " [FAIL]\n");
+    allOk &= sdramDmaOk;
+
+    /* 10. Report SDMMC1 Original GTA:SA Asset Streaming Status */
+    const CStreamingStats& ss = CStreaming::GetStats();
+    uart_puts("  [10] SDMMC1 Asset Streaming: ");
+    if (ss.sdMounted) {
+        bool sdOk = (ss.imgEntryCount > 0 || ss.handlingRowsLoaded > 0 || ss.timecycSlotsLoaded > 0);
+        uart_puts("MOUNTED (img="); uart_put_u32(ss.imgEntryCount);
+        uart_puts(" txd="); uart_put_u32(ss.txdTexturesDecoded);
+        uart_puts(" dff="); uart_put_u32(ss.dffModelsStreamed);
+        uart_puts(" ipl="); uart_put_u32(ss.iplInstancesPlaced);
+        uart_puts(" hdg="); uart_put_u32(ss.handlingRowsLoaded);
+        uart_puts(" tc="); uart_put_u32(ss.timecycSlotsLoaded);
+        uart_puts(sdOk ? ") [PASS]\n" : ") [FAIL]\n");
+        allOk &= sdOk;
+    } else {
+        uart_puts("Built-in PS2 Grove St Fallback (mount --sd-dir for PC assets) [PASS]\n");
+    }
 
     return allOk;
 }

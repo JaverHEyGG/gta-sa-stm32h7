@@ -14,6 +14,7 @@ MEMORY
     RAM_D2  (xrw) : ORIGIN = 0x30000000, LENGTH = 288K
     RAM_D3  (xrw) : ORIGIN = 0x38000000, LENGTH = 64K
     BKPSRAM (xrw) : ORIGIN = 0x38800000, LENGTH = 4K
+    SDRAM   (xrw) : ORIGIN = 0xC0000000, LENGTH = 64M
 }
 
 _estack = ORIGIN(DTCMRAM) + LENGTH(DTCMRAM);
@@ -157,4 +158,15 @@ SECTIONS
         *(.bkpsram)
         *(.bkpsram*)
     } >BKPSRAM
+
+    /* External FMC Bank 1 SDRAM (64 MB @ 0xC0000000): Streamed GTA:SA DFF/TXD/COL/IMG/SCM */
+    .sdram (NOLOAD) :
+    {
+        . = ALIGN(32);
+        _ssdram = .;
+        *(.sdram)
+        *(.sdram*)
+        . = ALIGN(32);
+        _esdram = .;
+    } >SDRAM
 }

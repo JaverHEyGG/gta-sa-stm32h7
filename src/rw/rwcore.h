@@ -98,18 +98,18 @@ static inline uint16_t rwRGBAto565(const RwRGBA& c) {
 }
 
 struct RwRaster {
-    uint16_t* pixels;     /* RGB565 pixel data (AXI SRAM or Flash) */
+    uint16_t* pixels;     /* RGB565 pixel data (AXI SRAM, SDRAM or Flash) */
     uint16_t  width;
     uint16_t  height;
-    uint8_t   widthMask;  /* width - 1 for power-of-2 wrapping */
-    uint8_t   heightMask;
+    uint16_t  widthMask;  /* width - 1 for power-of-2 wrapping (supports up to 1024px) */
+    uint16_t  heightMask;
     uint8_t   widthShift; /* log2(width) */
     uint8_t   flags;
 };
 
 struct RwTexture {
     RwRaster* raster;
-    char      name[16];
+    char      name[32];
     uint8_t   filterMode;
     uint8_t   addressingU;
     uint8_t   addressingV;

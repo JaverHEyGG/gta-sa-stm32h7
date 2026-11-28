@@ -19,6 +19,7 @@ extern "C" {
 #define GTA_RAM_D2    __attribute__((section(".ram_d2"), aligned(32)))
 #define GTA_RAM_D3    __attribute__((section(".ram_d3"), aligned(32)))
 #define GTA_BKPSRAM   __attribute__((section(".bkpsram"), aligned(4)))
+#define GTA_SDRAM     __attribute__((section(".sdram"), aligned(32)))
 
 /* Cortex-M7 Core Peripherals */
 typedef struct {
@@ -171,6 +172,45 @@ typedef struct {
     __IO uint32_t OPFCCR, OCOLR, OMAR, OOR, NLR, LWR, AMTCR;
 } DMA2D_TypeDef;
 
+/* SDMMC1 Controller + Virtual SD Card Host-FS DMA & Live Gamepad MMIO (0x52007000) */
+typedef struct {
+    __IO uint32_t POWER;        /* 0x00 */
+    __IO uint32_t CLKCR;        /* 0x04 */
+    __IO uint32_t ARGR;         /* 0x08 */
+    __IO uint32_t CMDR;         /* 0x0C */
+    uint32_t      RESERVED0[9]; /* 0x10..0x30 */
+    __IO uint32_t STAR;         /* 0x34 */
+    uint32_t      RESERVED1[50];/* 0x38..0xFC */
+    __IO uint32_t VFS_STATUS;   /* 0x100 bit 0 = SD card mounted */
+    __IO uint32_t VFS_CMD;      /* 0x104 1=OPEN, 2=READ, 3=CLOSE, 4=STAT */
+    __IO uint32_t VFS_ARG0;     /* 0x108 Guest RAM/SDRAM pointer (path or DMA dst) */
+    __IO uint32_t VFS_ARG1;     /* 0x10C Byte offset */
+    __IO uint32_t VFS_ARG2;     /* 0x110 Byte length */
+    __IO uint32_t VFS_HANDLE;   /* 0x114 File handle [1..16] */
+    __IO uint32_t VFS_RESULT;   /* 0x118 File size / bytes read / 0xFFFFFFFF error */
+    uint32_t      RESERVED2[2]; /* 0x11C..0x120 */
+    __IO uint32_t GAMEPAD_MASK; /* 0x124 Live simultaneous key bitmask */
+} SDMMC1_TypeDef;
+
+#define GAMEPAD_KEY_W      (1UL << 0)
+#define GAMEPAD_KEY_S      (1UL << 1)
+#define GAMEPAD_KEY_A      (1UL << 2)
+#define GAMEPAD_KEY_D      (1UL << 3)
+#define GAMEPAD_KEY_SPACE  (1UL << 4)
+#define GAMEPAD_KEY_SHIFT  (1UL << 5)
+#define GAMEPAD_KEY_F      (1UL << 6)
+#define GAMEPAD_KEY_E      (1UL << 7)
+#define GAMEPAD_KEY_LEFT   (1UL << 8)
+#define GAMEPAD_KEY_RIGHT  (1UL << 9)
+#define GAMEPAD_KEY_UP     (1UL << 10)
+#define GAMEPAD_KEY_DOWN   (1UL << 11)
+#define GAMEPAD_KEY_C      (1UL << 12)
+#define GAMEPAD_KEY_T      (1UL << 13)
+#define GAMEPAD_KEY_V      (1UL << 14)
+#define GAMEPAD_KEY_P      (1UL << 15)
+#define GAMEPAD_KEY_Q      (1UL << 16)
+#define GAMEPAD_KEY_J      (1UL << 17)
+
 #define PWR     ((PWR_TypeDef *)   0x58024800UL)
 #define RCC     ((RCC_TypeDef *)   0x58024400UL)
 #define FLASH   ((FLASH_TypeDef *) 0x52002000UL)
@@ -191,11 +231,20 @@ typedef struct {
 #define DMA2    ((DMA_TypeDef *)   0x40020400UL)
 #define LTDC    ((LTDC_TypeDef *)  0x50001000UL)
 #define DMA2D   ((DMA2D_TypeDef *) 0x52001000UL)
+#define SDMMC1  ((SDMMC1_TypeDef *)0x52007000UL)
 
-/* Hardware clock, UART, LTDC, and timing helpers */
+/* Hardware clock, UART, LTDC, DMA2D, SDMMC1, and timing helpers */
 void     stm32h7_init_system_480mhz(void);
 void     stm32h7_ltdc_init(uint32_t width, uint32_t height, uint32_t fb_addr);
 void     stm32h7_ltdc_set_fb(uint32_t fb_addr);
+void     stm32h7_dma2d_fill16(uint16_t* dst, uint16_t width, uint16_t height, uint16_t stride_px, uint16_t color16);
+void     stm32h7_dma2d_copy16(uint16_t* dst, const uint16_t* src, uint16_t width, uint16_t height, uint16_t dst_stride_px, uint16_t src_stride_px);
+int      stm32h7_sd_is_mounted(void);
+uint32_t stm32h7_sd_open(const char* rel_path, uint32_t* out_size);
+uint32_t stm32h7_sd_read(uint32_t handle, void* dst, uint32_t offset, uint32_t len);
+void     stm32h7_sd_close(uint32_t handle);
+uint32_t stm32h7_sd_stat(const char* rel_path);
+uint32_t stm32h7_gamepad_mask(void);
 uint32_t stm32h7_get_cycles(void);
 uint32_t stm32h7_get_time_ms(void);
 uint32_t stm32h7_hw_rng32(void);

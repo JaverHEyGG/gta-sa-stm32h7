@@ -11,7 +11,7 @@
 
 class CWorld {
 public:
-    static constexpr size_t MAX_BUILDINGS = 64;
+    static constexpr size_t MAX_BUILDINGS = 256;
     static constexpr size_t MAX_VEHICLES  = 12;
     static constexpr size_t MAX_PEDS      = 12;
 
@@ -22,6 +22,7 @@ public:
 
     static CBuilding* AddBuilding(uint16_t modelId, const CVector& pos, float headingRad,
                                   RwRGBA tint = {255,255,255,255}, bool useTint = false);
+    static CBuilding* AddBuildingMatrix(uint16_t modelId, const CMatrix& mat);
     static CVehicle*  AddVehicle(eVehicleHandlingId handlingId, uint16_t modelId,
                                  const CVector& pos, float headingRad, RwRGBA primaryCol);
     static CPed*      AddPed(bool isPlayer, uint16_t modelId,

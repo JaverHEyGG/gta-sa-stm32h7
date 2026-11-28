@@ -48,9 +48,12 @@ public:
 class CTimeCycle {
 public:
     static void Initialise();
+    static uint32_t LoadFromTimecycDat(const char* text, size_t len);
     static void Update();
     static const RwRenderLighting& GetLighting() { return ms_lighting; }
+    static uint32_t GetLoadedDatSlots() { return ms_loadedDatSlots; }
 
 private:
     static RwRenderLighting ms_lighting;
+    static uint32_t         ms_loadedDatSlots;
 };

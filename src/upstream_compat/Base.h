@@ -1,3 +1,2 @@
 #pragma once
-/* Standalone Base.h shim for upstream gta-reversed sources */
-#include "StdInc.h"
+/* Empty compat stub for upstream Base.h */

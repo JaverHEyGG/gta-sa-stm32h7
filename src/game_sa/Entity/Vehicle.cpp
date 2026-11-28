@@ -114,8 +114,8 @@ void CVehicle::ProcessPhysics() {
         float fwdVel   = m_vecMoveSpeed.Dot(fwd);
         float rightVel = m_vecMoveSpeed.Dot(right);
 
-        /* Exact gta-reversed cTransmission gearbox acceleration */
-        cTransmission transCopy = h.m_transmissionData;
+        /* Exact compiled UNMODIFIED upstream gta-reversed cTransmission gearbox acceleration! */
+        cVehicleTransmission transCopy = h.m_transmissionData;
         float driveAccel = 0.0f;
         if (fabsf(m_fGasPedal) > 0.01f) {
             driveAccel = transCopy.CalculateDriveAcceleration(m_fGasPedal, m_nCurrentGear, fwdVel);

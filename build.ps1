@@ -29,9 +29,9 @@ Write-Host "[ARM-GCC] $Gxx" -ForegroundColor Cyan
 $CommonFlags = @(
     "-mcpu=cortex-m7",
     "-mthumb",
-    "-mfpu=fpv4-sp-d16",
+    "-mfpu=fpv5-d16",
     "-mfloat-abi=hard",
-    "-std=c++20",
+    "-std=c++23",
     "-O3",
     "-ffast-math",
     "-fno-exceptions",
@@ -55,6 +55,7 @@ $Sources = @(
     "src\rw\rw_rasterizer.cpp",
     "src\rw\rw_stream.cpp",
     "src\upstream_compat\StaticRefStorage.cpp",
+    "src\game_sa\FileMgr.cpp",
     "src\game_sa\Collision\Collision.cpp",
     "src\game_sa\Entity\Physical.cpp",
     "src\game_sa\Entity\HandlingData.cpp",
@@ -62,6 +63,7 @@ $Sources = @(
     "src\game_sa\Entity\Ped.cpp",
     "src\game_sa\World\TimeCycle.cpp",
     "src\game_sa\World\ModelInfo.cpp",
+    "src\game_sa\World\Streaming.cpp",
     "src\game_sa\World\World.cpp",
     "src\game_sa\Camera\Camera.cpp",
     "src\game_sa\Scripts\TheScripts.cpp",
@@ -71,13 +73,13 @@ $Sources = @(
     "src\main.cpp"
 )
 
-# Directly compiled UNMODIFIED upstream gta-reversed (GTA:SA 1.0 US) translation units!
+# Directly compiled UNMODIFIED upstream gta-reversed (GTA:SA 1.0 US) translation units (15 files!)
 $UpstreamFlags = @(
     "-mcpu=cortex-m7",
     "-mthumb",
-    "-mfpu=fpv4-sp-d16",
+    "-mfpu=fpv5-d16",
     "-mfloat-abi=hard",
-    "-std=c++20",
+    "-std=c++23",
     "-O3",
     "-ffast-math",
     "-fno-exceptions",
@@ -87,19 +89,35 @@ $UpstreamFlags = @(
     "-fno-builtin",
     "-ffunction-sections",
     "-fdata-sections",
+    "-fpermissive",
+    "-Wno-psabi",
     "-w",
     "-I$Root\platform",
     "-I$Root\src\upstream_compat",
-    "-I$Root\src",
     "-I$Root\src\rw",
+    "-I$Root\upstream\gta-reversed\source",
     "-I$Root\upstream\gta-reversed\source\game_sa",
-    "-I$Root\upstream\gta-reversed\source\game_sa\Core"
+    "-I$Root\upstream\gta-reversed\source\game_sa\Core",
+    "-I$Root\upstream\gta-reversed\source\game_sa\Collision"
 )
 
 $UpstreamSources = @(
     "upstream\gta-reversed\source\game_sa\Core\KeyGen.cpp",
     "upstream\gta-reversed\source\game_sa\Clock.cpp",
     "upstream\gta-reversed\source\game_sa\Curves.cpp",
+    "upstream\gta-reversed\source\game_sa\cTransmission.cpp",
+    "upstream\gta-reversed\source\game_sa\Core\Vector.cpp",
+    "upstream\gta-reversed\source\game_sa\Core\Vector2D.cpp",
+    "upstream\gta-reversed\source\game_sa\Core\Rect.cpp",
+    "upstream\gta-reversed\source\game_sa\Collision\Box.cpp",
+    "upstream\gta-reversed\source\game_sa\Collision\Sphere.cpp",
+    "upstream\gta-reversed\source\game_sa\Collision\BoundingBox.cpp",
+    "upstream\gta-reversed\source\game_sa\Collision\ColBox.cpp",
+    "upstream\gta-reversed\source\game_sa\Collision\ColSphere.cpp",
+    "upstream\gta-reversed\source\game_sa\Collision\ColLine.cpp",
+    "upstream\gta-reversed\source\game_sa\Collision\ColPoint.cpp",
+    "upstream\gta-reversed\source\game_sa\Collision\ColTriangle.cpp",
+    "upstream\gta-reversed\source\game_sa\Collision\ColTrianglePlane.cpp",
     "src\upstream_compat\UpstreamBridge.cpp"
 )
 
@@ -133,7 +151,7 @@ Write-Host "[LINK] Linking gta_sa_stm32h7.elf (STM32H743 Multi-Domain Map)..." -
 $LinkArgs = @(
     "-mcpu=cortex-m7",
     "-mthumb",
-    "-mfpu=fpv4-sp-d16",
+    "-mfpu=fpv5-d16",
     "-mfloat-abi=hard",
     "-nostdlib",
     "-Wl,--gc-sections",

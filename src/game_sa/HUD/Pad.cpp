@@ -67,6 +67,29 @@ void CPad::UpdateFromHardware() {
     }
     m_prevBtnPC13 = btn;
 
-    m_fwdBack   = (m_fwdHold > 0 ? 1.0f : 0.0f) - (m_backHold > 0 ? 1.0f : 0.0f);
-    m_leftRight = (m_rightHold > 0 ? 1.0f : 0.0f) - (m_leftHold > 0 ? 1.0f : 0.0f);
+    /* Live simultaneous multi-key Win32 LCD Gamepad MMIO (SDMMC1 + 0x124) */
+    uint32_t mask = stm32h7_gamepad_mask();
+    uint32_t rising = mask & ~m_prevPadMask;
+    m_prevPadMask = mask;
+
+    m_liveSprint = ((mask & GAMEPAD_KEY_SHIFT) != 0);
+    m_liveSpace  = ((mask & GAMEPAD_KEY_SPACE) != 0);
+    m_liveFire   = ((mask & GAMEPAD_KEY_J)     != 0);
+    if (rising & GAMEPAD_KEY_F)     m_justEnterExit = true;
+    if (rising & GAMEPAD_KEY_SPACE) m_justJump      = true;
+    if (rising & GAMEPAD_KEY_C)     m_justCam       = true;
+    if (rising & GAMEPAD_KEY_T)     m_justTime      = true;
+    if (rising & GAMEPAD_KEY_V)     m_justWeather   = true;
+    if (rising & GAMEPAD_KEY_P)     m_justSave      = true;
+    if (rising & GAMEPAD_KEY_Q)     m_justQuit      = true;
+
+    float uartFwd = (m_fwdHold > 0 ? 1.0f : 0.0f) - (m_backHold > 0 ? 1.0f : 0.0f);
+    float uartLR  = (m_rightHold > 0 ? 1.0f : 0.0f) - (m_leftHold > 0 ? 1.0f : 0.0f);
+    float liveFwd = ((mask & GAMEPAD_KEY_W) ? 1.0f : 0.0f) - ((mask & GAMEPAD_KEY_S) ? 1.0f : 0.0f);
+    float liveLR  = ((mask & GAMEPAD_KEY_D) ? 1.0f : 0.0f) - ((mask & GAMEPAD_KEY_A) ? 1.0f : 0.0f);
+
+    m_fwdBack       = (liveFwd != 0.0f) ? liveFwd : uartFwd;
+    m_leftRight     = (liveLR  != 0.0f) ? liveLR  : uartLR;
+    m_camYawInput   = ((mask & GAMEPAD_KEY_RIGHT) ? 1.0f : 0.0f) - ((mask & GAMEPAD_KEY_LEFT) ? 1.0f : 0.0f);
+    m_camPitchInput = ((mask & GAMEPAD_KEY_UP)    ? 1.0f : 0.0f) - ((mask & GAMEPAD_KEY_DOWN) ? 1.0f : 0.0f);
 }

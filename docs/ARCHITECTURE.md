@@ -24,10 +24,10 @@ This project ports core systems from [gta-reversed](https://github.com/gta-rever
    - The full `320 × 240` 16-bit hyperbolic `1/z` depth buffer (`153,600` bytes) lives in **288 KB D2 SRAM**, eliminating AXI bus contention against the RGB565 framebuffer in D1 AXI SRAM and completely eliminating road/terrain Z-fighting.
 3. **Double-Buffered `320 × 240` LTDC Framebuffers & `64 × 64` TXDs (`0x24000000`)**:
    - Two `320 × 240` RGB565 framebuffers (`307.2 KB`) + 12× `64 × 64` PS2-era textures (`96 KB`, including alpha-cutout palm fronds and metallic clearcoat car reflection maps) reside in **512 KB AXI SRAM**, with authentic ST RM0433 **LTDC (`0x50001000`)** configuration alongside USART3 ANSI TrueColor & raw RGB565 capture for [stm32h7-emulator](https://github.com/JaverHEyGG/stm32h7-emulator).
-4. **Hardware FPv5-D16 Single-Precision Acceleration**:
-   - Compiled with `-mcpu=cortex-m7 -mthumb -mfpu=fpv5-d16 -mfloat-abi=hard -O3 -ffast-math` and inline hardware `vsqrt.f32` / `vabs.f32` + minimax trigonometric approximations.
-5. **Backup SRAM Persistence (`0x38800000`)**:
+4. **Hardware FPv5-D16 Single-Precision Acceleration & DMA2D Chrom-ART**:
+   - Compiled with `-mcpu=cortex-m7 -mthumb -mfpu=fpv5-d16 -mfloat-abi=hard -O3 -ffast-math` (full FPv5 `VSEL` support verified on [JaverHEyGG/stm32h7-emulator](https://github.com/JaverHEyGG/stm32h7-emulator) commit `6dd7598`+), using inline hardware `vsqrt.f32`/`vabs.f32` and **STM32H743 `DMA2D` (`0x52001000`)** R2M hardware fills for Z-buffer & HUD clears.
+5. **64 MB External FMC SDRAM (`0xC0000000`) & `SDMMC1` (`0x52007000`) Streaming**:
+   - `CFileMgr` + `CStreaming` stream real GTA:SA 1.0 US `data/handling.cfg`, `data/timecyc.dat`, `.ide`/`.ipl` maps, and `models/gta3.img` (`VER2`) RenderWare 3.6 `.dff` meshes + `DXT1`/`DXT3`/`PAL8`/`BGRA32` `.txd` textures straight into 64 MB FMC SDRAM (2× PS2 main RAM), with automatic fallback to built-in PS2 Grove Street assets when unmounted.
+6. **Backup SRAM Persistence (`0x38800000`)**:
    - `CGenericGameStorage` stores CJ's coordinates, money, health, armor, wanted level, clock, and weather with an FNV-1a checksum in the 4 KB STM32H7 Backup SRAM domain.
-6. **Hardware FPU ABI & Emulator Compatibility**:
-   - Building with `-mcpu=cortex-m7 -mfpu=fpv4-sp-d16 -mfloat-abi=hard` emits 100% hardware single-precision FPU instructions natively supported by STM32H743 silicon while ensuring full compatibility with [JaverHEyGG/stm32h7-emulator](https://github.com/JaverHEyGG/stm32h7-emulator) (avoiding an FPv5 `VSEL` odd-register `D`-bit decoding edge case in `vfp_exec.cpp`).
 

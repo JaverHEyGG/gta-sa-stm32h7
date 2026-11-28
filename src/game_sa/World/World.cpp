@@ -8,8 +8,8 @@
 #include "rw_rasterizer.h"
 #include "stm32h7_hal.h"
 
-/* Place entity pools explicitly in STM32H743 AXI SRAM (D1) */
-GTA_RAM_D1 static CPool<CBuilding, CWorld::MAX_BUILDINGS> s_buildings;
+/* Place expanded building pool in 64 MB SDRAM, dynamic vehicles/peds in fast D1 AXI SRAM */
+GTA_SDRAM  static CPool<CBuilding, CWorld::MAX_BUILDINGS> s_buildings;
 GTA_RAM_D1 static CPool<CVehicle,  CWorld::MAX_VEHICLES>  s_vehicles;
 GTA_RAM_D1 static CPool<CPed,      CWorld::MAX_PEDS>      s_peds;
 static CPed* s_playerPed = nullptr;
@@ -32,6 +32,17 @@ CBuilding* CWorld::AddBuilding(uint16_t modelId, const CVector& pos, float headi
     b->m_matrix.SetTranslateOnly(pos);
     b->m_colorTint = tint;
     b->m_bUseTint = useTint;
+    return b;
+}
+
+CBuilding* CWorld::AddBuildingMatrix(uint16_t modelId, const CMatrix& mat) {
+    CBuilding* b = s_buildings.New();
+    if (!b) return nullptr;
+    b->m_nType = ENTITY_TYPE_BUILDING;
+    b->m_nModelIndex = modelId;
+    b->m_matrix = mat;
+    b->m_colorTint = {255, 255, 255, 255};
+    b->m_bUseTint = false;
     return b;
 }
 

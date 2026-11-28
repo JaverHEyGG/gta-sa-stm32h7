@@ -5,6 +5,7 @@
 #include "game_sa/Core/General.h"
 #include "game_sa/World/World.h"
 #include "game_sa/World/TimeCycle.h"
+#include "game_sa/HUD/Pad.h"
 #include "rw_rasterizer.h"
 
 CCamera TheCamera;
@@ -76,12 +77,19 @@ void CCamera::Process() {
             fovTarget  = 68.0f;
         }
 
-        /* Smooth spring yaw follow (classic GTA:SA lag behind CJ/car) */
-        float yawDiff = CGeneral::LimitRadianAngle(desiredYaw - m_fCamYaw);
-        m_fCamYaw = CGeneral::LimitRadianAngle(m_fCamYaw + yawDiff * gtaClamp(0.14f * ts, 0.0f, 1.0f));
+        /* Smooth spring yaw follow (classic GTA:SA lag behind CJ/car) + live Arrow-key orbit */
+        const CPad& pad = CPad::GetPad(0);
+        float camOrbit = pad.GetCamYawInput();
+        if (fabsf(camOrbit) > 0.05f) {
+            m_fCamYaw = CGeneral::LimitRadianAngle(m_fCamYaw - camOrbit * 0.06f * ts);
+        } else {
+            float yawDiff = CGeneral::LimitRadianAngle(desiredYaw - m_fCamYaw);
+            m_fCamYaw = CGeneral::LimitRadianAngle(m_fCamYaw + yawDiff * gtaClamp(0.14f * ts, 0.0f, 1.0f));
+        }
+        m_fCamPitch = gtaClamp(m_fCamPitch + pad.GetCamPitchInput() * 0.03f * ts, -0.45f, 0.35f);
 
         CVector backDir(sinf(m_fCamYaw), -cosf(m_fCamYaw), 0.0f);
-        CVector idealPos = targetPos + backDir * distBack + CVector(0.0f, 0.0f, heightOff);
+        CVector idealPos = targetPos + backDir * distBack + CVector(0.0f, 0.0f, heightOff + m_fCamPitch * 2.5f);
 
         /* Camera collision pullback so camera never clips behind buildings */
         CColPoint hit{};

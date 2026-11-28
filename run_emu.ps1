@@ -1,7 +1,10 @@
 ﻿param(
+    [switch]$Lcd,
     [switch]$Fast,
     [switch]$Dashboard,
     [double]$Ms = 0,
+    [string]$SdDir = "",
+    [string]$Screenshot = "",
     [string]$UartIn = "",
     [string]$EmuExe = ""
 )
@@ -32,10 +35,13 @@ if (-not $EmuExe -or -not (Test-Path $EmuExe)) {
 }
 
 $ArgsList = @($Elf)
-if ($Fast)      { $ArgsList += "--fast" }
-if ($Dashboard) { $ArgsList += "--dashboard" }
-if ($Ms -gt 0)  { $ArgsList += @("--ms", "$Ms") }
-if ($UartIn)    { $ArgsList += @("--uart-in", $UartIn) }
+if ($Lcd)        { $ArgsList += "--lcd" }
+if ($Fast)       { $ArgsList += "--fast" }
+if ($Dashboard)  { $ArgsList += "--dashboard" }
+if ($Ms -gt 0)   { $ArgsList += @("--ms", "$Ms") }
+if ($SdDir)      { $ArgsList += @("--sd-dir", $SdDir) }
+if ($Screenshot) { $ArgsList += @("--screenshot", $Screenshot) }
+if ($UartIn)     { $ArgsList += @("--uart-in", $UartIn) }
 
 Write-Host "[RUN] $EmuExe $($ArgsList -join ' ')" -ForegroundColor Cyan
 & $EmuExe @ArgsList

@@ -1,53 +1,54 @@
 # Grand Theft Auto: San Andreas — STM32H743 (ARM Cortex-M7) Port
 
-A bare-metal **ARM Cortex-M7 (`STM32H743`, 480 MHz, Hard-FPU)** port of **Grand Theft Auto: San Andreas (1.0 US)** built directly on top of the official **[gta-reversed](https://github.com/gta-reversed/gta-reversed)** C++ decompilation, compiled with `arm-none-eabi-g++` into authentic `.elf`/`.hex`/`.bin` firmware and verified end-to-end on **[JaverHEyGG/stm32h7-emulator](https://github.com/JaverHEyGG/stm32h7-emulator)**.
+A bare-metal **ARM Cortex-M7 (`STM32H743`, 480 MHz, FPv5-D16 Hard-FPU, 64 MB FMC SDRAM, LTDC/DMA2D/SDMMC1)** port of **Grand Theft Auto: San Andreas (1.0 US)** built directly on top of the official **[gta-reversed](https://github.com/gta-reversed/gta-reversed)** C++ decompilation, compiled with `arm-none-eabi-g++` into authentic `.elf`/`.hex`/`.bin` firmware and verified end-to-end on **[JaverHEyGG/stm32h7-emulator](https://github.com/JaverHEyGG/stm32h7-emulator)**.
 
-> **Companion Hardware Emulator**: All ARM Cortex-M7 machine code, physics, SCM scripts, and `320×240` 3D RenderWare frames below run directly on **[https://github.com/JaverHEyGG/stm32h7-emulator](https://github.com/JaverHEyGG/stm32h7-emulator)** (and on real STM32H743 silicon).
+> **Companion Hardware Emulator**: All ARM Cortex-M7 machine code, physics, SCM scripts, `SDMMC1` asset streaming, `DMA2D` fills, and `LTDC` live `320×240` RGB565 frames run directly on **[https://github.com/JaverHEyGG/stm32h7-emulator](https://github.com/JaverHEyGG/stm32h7-emulator)** (`--lcd --sd-dir <dir>`), as well as real STM32H743 silicon with external FMC SDRAM & LTDC display.
 
-## Live `320×240` RGB565 Screenshots Captured Directly from the Emulated STM32H743 CPU
+## Live `320×240` RGB565 Screenshots Captured Directly from STM32H743 `LTDC` (`0x50001000`)
 
-Every pixel below (`320×240` native RGB565, upscaled 2×) was rasterized in software by real ARMv7E-M Thumb-2 + Hardware FPU instructions inside [stm32h7-emulator](https://github.com/JaverHEyGG/stm32h7-emulator):
+Every pixel below (`320×240` native RGB565, upscaled 2×) was rasterized in software by real ARMv7E-M Thumb-2 + **FPv5-D16** instructions inside [stm32h7-emulator](https://github.com/JaverHEyGG/stm32h7-emulator):
 
-| Grove Street Cul-de-Sac (On Foot, 17:15) | Driving Sweet's Greenwood (`072 KMH G3`) | Los Santos Dusk (`20:15`, Ganton Bridge) |
+| SDMMC1 Streamed Binary `.DFF` + DXT1 `.TXD` (`models/gta3.img` -> 64 MB SDRAM) | Driving Sweet's Greenwood (Upstream `cTransmission.cpp`) | Los Santos Dusk (`20:15`, Ganton Bridge) |
 |---|---|---|
-| ![Grove Street On Foot](screenshots/01_grove_street_onfoot.png) | ![Driving Greenwood](screenshots/02_driving_greenwood.png) | ![Dusk Ganton Bridge](screenshots/03_dusk_ganton_bridge.png) |
+| ![SDMMC1 Streamed DFF/TXD](screenshots/04_sdmmc1_streamed.png) | ![Driving Greenwood](screenshots/02_driving_greenwood.png) | ![Dusk Ganton Bridge](screenshots/03_dusk_ganton_bridge.png) |
 
-## Genuine Upstream `gta-reversed` Integration + Standalone Engine Completion
+*(Left screenshot shows the `GSF` Grove Street sign streamed live at boot via STM32H743 `SDMMC1` from `models/gta3.img` `VER2` (`gsf_sign.dff` + DXT1 `gsf_sign.txd`), placed via `data/maps/LA/LAe2.ide` + `LAe2.ipl` quaternion orientation into 64 MB FMC SDRAM `0xC0000000`, alongside `data/handling.cfg` and `data/timecyc.dat`.)*
 
-Upstream [gta-reversed](https://github.com/gta-reversed/gta-reversed) (`2,335` C++ files, `8,995` reversed hooks, `1,187` remaining x86 `gta_sa.exe` binary dependencies — see [docs/DECOMP_AUDIT.md](docs/DECOMP_AUDIT.md)) targets Windows x86 DLL injection into `gta_sa.exe` with closed-source RenderWare 3.6 + Direct3D 9.
+## What Is Original Upstream `gta-reversed` vs. Bare-Metal STM32H743 Engine
 
-This project bridges the decompilation to bare-metal **ARM Cortex-M7** without altering GTA:SA's physics or visual design:
-
-1. **Direct Compilation of Unmodified Upstream `gta-reversed` Sources (`src/upstream_compat/`)**:
-   - `src/upstream_compat/StdInc.h` + `StaticRefStorage.cpp` redirect GTA:SA's original x86 `StaticRef<T>(0xB7...)` globals into a persistent 8-byte-aligned STM32H743 SRAM translation arena.
-   - `build.ps1` compiles **unmodified** upstream translation units directly from `upstream/gta-reversed/source/game_sa/` (`Core/KeyGen.cpp`, `Clock.cpp`, `Curves.cpp`) with `arm-none-eabi-g++` and executes them live on the Cortex-M7.
-2. **Standalone RenderWare 3.6 Engine & Binary GTA:SA Asset Loaders (`src/rw/`)**:
-   - **ITCM-resident `320×240` RGB565 Software 3D Rasterizer** with exact perspective-correct `1/z` 16-bit Z-buffer, near-plane Sutherland-Hodgman polygon clipping, 8-pixel perspective-correct UV spans, alpha color-key cutouts (`0xF81F`) for palm fronds, `64×64` PS2-era textures, TimeCycle directional wrap lighting, linear distance fog, fluffy Los Santos clouds, and Downtown Los Santos skyline (Maze Bank Tower + Vinewood Hills).
-   - **Full Binary GTA:SA Asset Loaders (`rw_stream.cpp`)**: `gta3.img` `VER2` directory lookup (`FindInImgV2`), RenderWare 3.6 `.dff` geometry mesh loader (`LoadDffFirstGeometry`), `.txd` DXT1 (BC1) -> RGB565 decoder (`DecodeDxt1ToRGB565`), and `.col` (`COLL`/`COL2`/`COL3`) parser.
-3. **Faithful GTA:SA 1.0 US Physics, Vehicles, Peds, Camera, SCM VM & HUD (`src/game_sa/`)**:
-   - Exact `50 Hz` `CTimer`, `-0.008f` `CPhysical::ApplyGravity`, `ApplyCollision`, `ApplySpringCollision`/`ApplySpringDampening`, `CCollision::ProcessSphereBox` / `ProcessLineBox`.
-   - Verbatim GTA:SA `handling.cfg` tables (`GREENWOO`, `SABRE`, `INFERNUS`, `COPCARLA`, `SAVANNA`) and exact 5-gear `cTransmission` shift curves (`0.42` / `0.6667` thresholds).
-   - Multi-part PS2-era sloped vehicles (angled windshields, chrome bumpers, octagonal alloy wheels), sculpted CJ & Grove Street Families homies, CJ's 2-story Johnson House with porch pillars & roll-up garage door, Ganton Bridge overpass, and LAPD cruiser traffic.
-   - Genuine 16-bit **SCM Bytecode VM** (`CTheScripts` / `CRunningScript` running compiled Grove Street mission opcodes `0001..01E3`).
-   - Authentic PS2/PC HUD (`CHud`: 9mm Pistol weapon box + ammo, bold outlined clock, health & armor bars, `$00000350` cash, 5-pointed wanted stars, rotating circular radar with `N` badge, zone title, speedometer & gear) + **STM32H743 Backup SRAM (`0x38800000`)** persistent savegame.
+1. **16 Unmodified Upstream `gta-reversed` C++ Files Compiled Directly for ARM Cortex-M7 (`-mfpu=fpv5-d16`)**:
+   - Compiled verbatim from `upstream/gta-reversed/source/game_sa/` via `src/upstream_compat/` with x86 `StaticRef<T>(0xB7.../0xC1...)` redirected into STM32H743 `RAM_D3` SRAM:
+     - `Core/KeyGen.cpp`, `Core/Vector.cpp`, `Core/Vector2D.cpp`, `Core/Rect.cpp`
+     - `Clock.cpp`, `Curves.cpp`, **`cTransmission.cpp`** *(live 5-gear vehicle acceleration & shift curves!)*
+     - `Collision/Box.cpp`, `Sphere.cpp`, `BoundingBox.cpp`, `ColBox.cpp`, `ColSphere.cpp`, `ColLine.cpp`, `ColPoint.cpp`, `ColTriangle.cpp`, `ColTrianglePlane.cpp`
+2. **Real Original GTA:SA 1.0 US Asset Streaming Pipeline (`SDMMC1` -> `64 MB FMC SDRAM @ 0xC0000000`)**:
+   - Point `-SdDir` (or `--sd-dir`) at any GTA:SA 1.0 US PC folder (or the included genuine-format synthetic test pack generated by `tools/build_test_sd_pack.py`):
+     - **`CFileMgr`** (`src/game_sa/FileMgr.cpp`) reads files over STM32H743 `SDMMC1` (`0x52007000`) DMA with case-insensitive FAT32 resolution.
+     - **`CStreaming` / `CFileLoader`** (`src/game_sa/World/Streaming.cpp`) parses real `data/handling.cfg`, `data/timecyc.dat`, `data/vehicles.ide`, `data/peds.ide`, `data/maps/LA/LAe2.ide`, `data/maps/LA/LAe2.ipl`, indexes `models/gta3.img` (`VER2`, up to 16,384 assets in FMC SDRAM), decodes **RenderWare 3.6 `.TXD` (`DXT1`, `DXT3`, `PAL8`, `BGRA32`, `RGB565`)** and **multi-material `.DFF` meshes** (up to 65,536 verts / 65,536 tris / 8 MB textures in SDRAM), and probes `data/script/main.scm`.
+   - When no external GTA:SA folder is mounted, the firmware seamlessly falls back to the built-in PS2-style Grove Street scene (`src/game_sa/World/ModelInfo.cpp`) so it boots out of the box with zero copyrighted Rockstar files bundled in Git.
+3. **Standalone RenderWare 3.6 + Hardware `LTDC` + `DMA2D` Chrom-ART (`src/rw/`)**:
+   - **ITCM-resident `320×240` RGB565 Software 3D Rasterizer** with hardware **`DMA2D` (`0x52001000`)** R2M Z-buffer/HUD fills, exact perspective-correct `1/z` 16-bit Z-buffer, 4,096-vertex SDRAM transform cache (supporting full high-poly GTA:SA `.dff` meshes), 8-pixel perspective-correct UV spans, alpha cutouts (`0xF81F`), TimeCycle directional lighting, Los Santos clouds, and Downtown LS skyline.
+4. **Faithful GTA:SA 1.0 US Physics, Vehicles, Peds, Camera, SCM VM & HUD (`src/game_sa/`)**:
+   - Exact `50 Hz` `CTimer`, `-0.008f` gravity, 4-wheel spring/damper suspension (`ApplySpringCollision`/`ApplySpringDampening`), compiled upstream `cTransmission.cpp` 5-gear physics, `CCollision`, 16-bit **SCM Bytecode VM** (`CTheScripts`), classic GTA:SA HUD + rotating radar, and **STM32H743 Backup SRAM (`0x38800000`)** savegame.
 
 ## STM32H743 Multi-Domain Memory Usage (Verified `arm-none-eabi-size`)
 
 | Domain | Base Address | Capacity | Used | Purpose |
 |---|---:|---:|---:|---|
-| **ITCM RAM** | `0x00000000` | 64 KB | **4.3 KB** | Zero-wait-state triangle rasterizer & collision hot loops |
-| **AXI Flash** | `0x08000000` | 2,048 KB | **103.2 KB** | Cortex-M7 Thumb-2 firmware + compiled upstream `gta-reversed` |
-| **DTCM RAM** | `0x20000000` | 128 KB | **99.6 KB** | Zero-wait-state vertex/normal buffers, `.data`/`.bss`, 16 KB stack |
-| **AXI SRAM (D1)** | `0x24000000` | 512 KB | **434.0 KB** | Double `320×240` RGB565 LTDC framebuffers (300 KB), 12× `64×64` TXDs (96 KB), pools |
-| **SRAM1/2/3 (D2)** | `0x30000000` | 288 KB | **231.6 KB** | Full `320×240` 16-bit `1/z` Z-buffer (150 KB), UVs, triangles, materials, collisions |
-| **SRAM4 (D3)** | `0x38000000` | 64 KB | **8.3 KB** | `CTheScripts` SCM VM heap + `StaticRef<T>` x86->STM32 SRAM arena |
+| **ITCM RAM** | `0x00000000` | 64 KB | **4.1 KB** | Zero-wait-state triangle rasterizer & collision hot loops |
+| **AXI Flash** | `0x08000000` | 2,048 KB | **124.2 KB** | Cortex-M7 Thumb-2 + FPv5-D16 firmware + 16 compiled upstream `gta-reversed` `.cpp` files |
+| **DTCM RAM** | `0x20000000` | 128 KB | **98.2 KB** | Zero-wait-state vertex/normal buffers, `.data`/`.bss`, 16 KB stack |
+| **AXI SRAM (D1)** | `0x24000000` | 512 KB | **403.0 KB** | Double `320×240` RGB565 LTDC framebuffers (300 KB), 12× `64×64` fallback TXDs (96 KB), pools |
+| **SRAM1/2/3 (D2)** | `0x30000000` | 288 KB | **226.2 KB** | Full `320×240` 16-bit `1/z` Z-buffer (150 KB), UVs, triangles, materials, collisions |
+| **SRAM4 (D3)** | `0x38000000` | 64 KB | **8.1 KB** | `CTheScripts` SCM VM heap + `StaticRef<T>` x86->STM32 SRAM arena (45 slots active) |
 | **Backup SRAM** | `0x38800000` | 4 KB | **40 B** | Persistent `CGenericGameStorage` savegame slot |
+| **External FMC SDRAM** | `0xC0000000` | **64 MB** | **13.6 MB** | `gta3.img` `VER2` index (16,384 entries), 8 MB RGB565 TXD pool, 65K-vert/tri DFF pools, 2 MB SD scratch |
 
-## Quick Start (Build & Run on `stm32h7-emulator`)
+## Quick Start (Build & Play in Native Win32 `--lcd` Window!)
 
 ### Prerequisites
 1. **Arm GNU Toolchain** (`arm-none-eabi-g++` 14.x)
-2. **[JaverHEyGG/stm32h7-emulator](https://github.com/JaverHEyGG/stm32h7-emulator)** built in a sibling folder (or pass `-EmuExe <path>`)
+2. **[JaverHEyGG/stm32h7-emulator](https://github.com/JaverHEyGG/stm32h7-emulator)** (commit `6dd7598` or newer with 64 MB SDRAM, LTDC/DMA2D/SDMMC1, `--lcd`, and FPv5 `VSEL` fix)
 3. Submodule `upstream/gta-reversed`:
    ```powershell
    git clone --recurse-submodules https://github.com/JaverHEyGG/gta-sa-stm32h7.git
@@ -55,33 +56,38 @@ This project bridges the decompilation to bare-metal **ARM Cortex-M7** without a
 
 ### Build & Run
 ```powershell
-# 1. Compile bare-metal ARM Cortex-M7 C++20 firmware (.elf, .hex, .bin)
+# 1. Compile bare-metal ARM Cortex-M7 FPv5-D16 firmware (.elf, .hex, .bin)
 .\build.ps1
 
-# 2. Boot GTA: San Andreas on the STM32H743 Emulator (480 MHz)
-.\run_emu.ps1 -Fast
+# 2. Play LIVE in the native Win32 LTDC graphical window (built-in Grove Street)!
+.\run_emu.ps1 -Lcd -Fast
 
-# 3. Run with the Nucleo-H743ZI Hardware Dashboard (LEDs, Clocks, Regs, FPU)
-.\run_emu.ps1 -Dashboard
+# 3. Play LIVE with your own original GTA:SA 1.0 US PC folder mounted on SDMMC1!
+.\run_emu.ps1 -Lcd -Fast -SdDir "C:\Games\GTA San Andreas"
 
-# 4. Capture real 320x240 RGB565 PNG screenshots straight from the emulated Cortex-M7
-python .\tools\capture_frame.py
+# 4. Generate & test the genuine-format synthetic binary SD pack (models/gta3.img + handling.cfg + timecyc.dat + IDE/IPL)
+python .\tools\build_test_sd_pack.py
+.\run_emu.ps1 -Lcd -Fast -SdDir .\assets_test
+
+# 5. Headless automated benchmark + direct LTDC BMP screenshot capture
+.\run_emu.ps1 -Fast -Ms 1200 -SdDir .\assets_test -Screenshot .\screenshots\capture.bmp
 ```
 
-### Controls (USART3 Interactive Terminal & Nucleo GPIO)
+### Controls (Live Multi-Key `--lcd` Gamepad, USART3 Terminal & Nucleo GPIO)
 | Key / Pin | Action |
 |---|---|
-| `W` / `A` / `S` / `D` | Move CJ / Drive & Steer Vehicle |
-| `E` | Sprint |
-| `Space` | Jump (on foot) / Handbrake Drift (in vehicle) |
-| `F` or `PC13` Button | Enter / Exit nearest vehicle |
-| `J` | Fire 9mm Pistol (raycast hit detection & wanted level) |
+| `W` / `A` / `S` / `D` | Move CJ / Drive & Steer Vehicle (simultaneous multi-key supported in `--lcd`!) |
+| `Arrow Keys` | Orbit 3D Camera Yaw & Pitch (`--lcd` mode) |
+| `Shift` / `E` | Sprint |
+| `Space` | Jump (on foot) / Handbrake Powerslide (in vehicle) |
+| `F` or `Enter` or `PC13` | Enter / Exit nearest vehicle |
+| `J` | Fire 9mm Pistol (raycast hit detection & wanted stars) |
 | `C` | Cycle Camera (`MODE_FOLLOWPED` / `MODE_CAM_ON_A_STRING` / `MODE_1STPERSON`) |
 | `T` / `V` | Advance Time (+1 Hour) / Cycle Los Santos Weather |
 | `P` | Save Game to STM32H7 Backup SRAM (`0x38800000`) |
-| `G` | Toggle Live 24-Bit ANSI TrueColor 3D Display over USART3 |
-| `M` | Dump Exact `320×240` RGB565 Framebuffer over USART3 |
-| `Q` | Clean Shutdown |
+| `F12` | Instant BMP Screenshot in `--lcd` window |
+| `G` / `M` | Toggle Live 24-Bit ANSI TrueColor 3D over USART3 / Dump raw RGB565 over UART |
+| `Esc` / `Q` | Clean Shutdown |
 
 ## Related Projects & Documentation
 - **STM32H743 Hardware Emulator**: [https://github.com/JaverHEyGG/stm32h7-emulator](https://github.com/JaverHEyGG/stm32h7-emulator)

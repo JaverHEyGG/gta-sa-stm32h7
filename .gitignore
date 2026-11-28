@@ -8,6 +8,8 @@ build/
 *.map
 *.lst
 *.ppm
+*.bmp
+assets_test/
 
 # IDE / OS
 .vs/

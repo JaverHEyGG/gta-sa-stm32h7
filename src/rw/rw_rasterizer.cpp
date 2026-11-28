@@ -36,8 +36,8 @@ struct ScreenVertex {
     float r, g, b;
 };
 
-static constexpr uint32_t MAX_TRANSFORMED_VERTS = 512;
-GTA_RAM_D1 static ClipVertex s_xformCache[MAX_TRANSFORMED_VERTS];
+static constexpr uint32_t MAX_TRANSFORMED_VERTS = 4096;
+GTA_SDRAM static ClipVertex s_xformCache[MAX_TRANSFORMED_VERTS];
 
 static uint16_t* s_backBuf  = s_fb0;
 static uint16_t* s_frontBuf = s_fb1;
@@ -124,10 +124,8 @@ void BuildCameraViewMatrix(RwCamera& cam) {
 void BeginFrame(const RwCamera& cam, const RwRenderLighting& lighting) {
     s_frameStartCycles = stm32h7_get_cycles();
     s_stats = {};
-    uint32_t* z32 = (uint32_t*)s_zbuf;
-    for (uint32_t i = 0; i < FB_PIXELS / 2; ++i) {
-        z32[i] = 0xFFFFFFFFu;
-    }
+    /* Hardware STM32H743 DMA2D Chrom-ART R2M instant Z-buffer clear (0xFFFF)! */
+    stm32h7_dma2d_fill16(s_zbuf, FB_WIDTH, FB_HEIGHT, FB_WIDTH, 0xFFFFu);
     RenderSkyAndSun(cam, lighting);
 }
 
@@ -657,6 +655,12 @@ void PutPixel(int32_t x, int32_t y, uint16_t color) {
 void FillRect(int32_t x, int32_t y, int32_t w, int32_t h, uint16_t color) {
     int32_t x0 = clampi(x, 0, FB_WIDTH),  y0 = clampi(y, 0, FB_HEIGHT);
     int32_t x1 = clampi(x + w, 0, FB_WIDTH), y1 = clampi(y + h, 0, FB_HEIGHT);
+    int32_t rw = x1 - x0, rh = y1 - y0;
+    if (rw <= 0 || rh <= 0) return;
+    if (rw * rh >= 64) {
+        stm32h7_dma2d_fill16(s_backBuf + y0 * FB_WIDTH + x0, (uint16_t)rw, (uint16_t)rh, FB_WIDTH, color);
+        return;
+    }
     for (int32_t py = y0; py < y1; ++py) {
         uint16_t* row = s_backBuf + py * FB_WIDTH;
         for (int32_t px = x0; px < x1; ++px) row[px] = color;

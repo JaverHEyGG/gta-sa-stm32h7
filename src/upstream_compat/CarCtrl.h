@@ -1,3 +1,2 @@
 #pragma once
-/* Bridge header for upstream cTransmission.cpp */
-struct CCarCtrl {};
+/* Empty compat stub for upstream cTransmission.cpp include of CarCtrl.h */

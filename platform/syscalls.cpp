@@ -184,4 +184,44 @@ float fmodf(float x, float y) {
     return x - (float)q * y;
 }
 
+float powf(float base, float exp) {
+    if (exp == 0.0f) return 1.0f;
+    if (exp == 1.0f) return base;
+    if (exp == 2.0f) return base * base;
+    if (exp == 0.5f) return sqrtf(base);
+    if (base <= 0.0f) return 0.0f;
+    int32_t ie = (int32_t)exp;
+    if ((float)ie == exp && ie > 0 && ie <= 8) {
+        float r = 1.0f;
+        for (int32_t i = 0; i < ie; ++i) r *= base;
+        return r;
+    }
+    /* Fast IEEE-754 log2/exp2 approximation for general fractional exponents */
+    uint32_t bits;
+    memcpy(&bits, &base, 4);
+    float log2v = (float)((int32_t)(bits >> 23) - 127) + (float)(bits & 0x7FFFFFu) * (1.0f / 8388608.0f);
+    float p = log2v * exp;
+    int32_t pi = (int32_t)floorf(p);
+    float pf = p - (float)pi;
+    /* 2^pf minimax on [0,1] */
+    float f2 = 1.0f + pf * (0.6931472f + pf * (0.2402265f + pf * 0.0555041f));
+    int32_t expBits = (pi + 127);
+    if (expBits < 1) return 0.0f;
+    if (expBits > 254) expBits = 254;
+    uint32_t outBits = (uint32_t)expBits << 23;
+    float scale;
+    memcpy(&scale, &outBits, 4);
+    return scale * f2;
+}
+
+double fabs(double x)  { return (x < 0.0) ? -x : x; }
+double floor(double x) { int32_t i = (int32_t)x; return (x < (double)i) ? (double)(i - 1) : (double)i; }
+double sqrt(double x)  { return (double)sqrtf((float)x); }
+
+static uint32_t s_randSeed = 0x1337C0DEu;
+int rand(void) {
+    s_randSeed = s_randSeed * 214013u + 2531011u;
+    return (int)((s_randSeed >> 16) & 0x7FFFu);
+}
+
 } /* extern "C" */
